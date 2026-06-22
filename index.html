@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GFund Live Desk</title>
+<style>
+:root {
+  --navy: #1a2744;
+  --green: #1a7a1a;
+  --red: #c0392b;
+  --amber: #e6a817;
+  --purple: #4a1a6b;
+  --bg: #f0f2f5;
+  --card: #fff;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); font-family:Arial,sans-serif; font-size:12px; color:#111; }
+
+/* ── NAV ── */
+.nav { position:sticky; top:0; z-index:100; background:var(--navy); display:flex; border-bottom:2px solid var(--amber); }
+.nav-btn { flex:1; text-align:center; padding:9px 4px; font-size:10px; font-weight:bold; color:#aab4cc; cursor:pointer; border-right:1px solid #2e3f6a; }
+.nav-btn:last-child { border-right:none; }
+.nav-btn.active { background:var(--amber); color:var(--navy); }
+.nav-btn .ni { font-size:14px; display:block; margin-bottom:1px; }
+
+/* ── PAGES ── */
+.page { display:none; padding:8px; }
+.page.active { display:block; }
+
+/* ── STATUS BAR ── */
+.status-bar { background:var(--navy); color:#fff; border-radius:8px; padding:6px 10px;
+  display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.status-price { font-size:22px; font-weight:bold; color:#fff; }
+.status-price.up { color:#4cff4c; }
+.status-price.down { color:#ff6b6b; }
+.status-right { text-align:right; font-size:10px; color:#aab4cc; line-height:1.6; }
+.status-tag { font-size:9px; font-weight:bold; padding:2px 6px; border-radius:10px; margin-left:4px; }
+.tag-h1 { background:var(--green); color:#fff; }
+.tag-h2 { background:var(--red); color:#fff; }
+.tag-neutral { background:#555; color:#fff; }
+.tag-wait { background:var(--amber); color:#1a2744; }
+
+/* ── CARDS ── */
+.card { background:var(--card); border-radius:10px; padding:10px; margin-bottom:8px;
+  box-shadow:0 1px 4px rgba(0,0,0,.08); }
+.card-title { font-size:10px; font-weight:bold; letter-spacing:.8px; color:#555;
+  margin-bottom:7px; padding-bottom:4px; border-bottom:1px solid #eee; }
+
+/* ── LEVEL LADDER ── */
+.ladder { width:100%; border-collapse:collapse; }
+.ladder td { padding:5px 6px; border-bottom:1px solid #f0f0f0; font-size:11.5px; }
+.ladder td:first-child { width:85px; font-weight:bold; }
+.ladder td:nth-child(2) { font-weight:bold; text-align:right; width:70px; }
+.ladder td:last-child { font-size:10px; color:#666; }
+
+/* Level row states */
+.lvl-above   { background:#f0fff0; }
+.lvl-above td:first-child { color:var(--green); }
+.lvl-at      { background:#fff9c4; border-left:3px solid var(--amber); }
+.lvl-at td:first-child { color:#7a5500; font-weight:bold; }
+.lvl-below   { background:#fff8f8; }
+.lvl-below td:first-child { color:var(--red); }
+.lvl-neutral { background:#f8f9fb; }
+.lvl-neutral td:first-child { color:#555; }
+
+/* Key level types */
+.lvl-vah td:nth-child(2) { color:#8a7000; }
+.lvl-poc td:nth-child(2) { color:#8a3a00; }
+.lvl-val td:nth-child(2) { color:#c0392b; }
+.lvl-cur { background:#1a2744 !important; }
+.lvl-cur td { color:#fff !important; font-weight:bold; }
+.lvl-cur td:last-child { color:#aab4cc !important; }
+
+/* ── PERMISSION SLIPS ── */
+.ps-grid { display:flex; flex-direction:column; gap:5px; }
+.ps-item { display:flex; gap:8px; align-items:flex-start; padding:7px 8px;
+  border-radius:7px; border:1.5px solid #eee; }
+.ps-check { width:20px; height:20px; border-radius:50%; display:flex; align-items:center;
+  justify-content:center; font-size:11px; font-weight:bold; flex-shrink:0; margin-top:1px; }
+.ps-text { font-size:11.5px; line-height:1.4; flex:1; }
+.ps-pending { background:#f8f9fb; border-color:#ddd; }
+.ps-pending .ps-check { background:#ddd; color:#999; }
+.ps-ok { background:#f0fff0; border-color:var(--green); }
+.ps-ok .ps-check { background:var(--green); color:#fff; }
+.ps-fail { background:#fff8f8; border-color:var(--red); }
+.ps-fail .ps-check { background:var(--red); color:#fff; }
+
+/* ── HYPOTHESIS STATUS ── */
+.hypo-status { border-radius:8px; padding:10px; margin-bottom:8px; }
+.hs-green { background:#e8f4e8; border:2px solid var(--green); }
+.hs-red   { background:#fde8e8; border:2px solid var(--red); }
+.hs-wait  { background:#fff8e6; border:2px solid var(--amber); }
+.hs-label { font-size:11px; font-weight:bold; margin-bottom:3px; }
+.hs-green .hs-label { color:var(--green); }
+.hs-red .hs-label { color:var(--red); }
+.hs-wait .hs-label { color:#7a5500; }
+.hs-text { font-size:11px; line-height:1.5; }
+
+/* ── TARGETS ── */
+.target-row { display:flex; gap:5px; margin-bottom:5px; align-items:center; }
+.t-pill { font-size:9.5px; font-weight:bold; padding:2px 6px; border-radius:4px; color:#fff; white-space:nowrap; }
+.tg1{background:#1a7a1a} .tg2{background:#156015} .tg3{background:#0f4a0f}
+.tr1{background:#c0392b} .tr2{background:#8e2222} .tr3{background:#5a1414}
+.t-ext{background:#555}
+.t-text { font-size:11.5px; }
+.t-hit { text-decoration:line-through; opacity:.5; }
+.t-active { font-weight:bold; }
+
+/* ── MINI SPARKLINE ── */
+.spark-wrap { overflow:hidden; border-radius:6px; background:#f8f9fb; margin-bottom:8px; }
+canvas#spark { width:100%; height:60px; display:block; }
+
+/* ── DATA GRID ── */
+.data-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.data-cell { background:#f8f9fb; border:1px solid #e0e0e0; border-radius:7px; padding:7px 8px; }
+.dc-label { font-size:9px; font-weight:bold; color:#888; letter-spacing:.5px; margin-bottom:2px; }
+.dc-value { font-size:13px; font-weight:bold; color:var(--navy); }
+.dc-value.up { color:var(--green); }
+.dc-value.down { color:var(--red); }
+
+/* ── ERROR / LOADING ── */
+.msg-box { border-radius:8px; padding:10px 12px; margin-bottom:8px; font-size:11.5px;
+  text-align:center; line-height:1.6; }
+.msg-loading { background:#e8eef8; border:1.5px solid var(--navy); color:var(--navy); }
+.msg-error   { background:#fff8f8; border:1.5px solid var(--red); color:var(--red); }
+.msg-ok      { background:#e8f4e8; border:1.5px solid var(--green); color:var(--green); }
+
+/* ── FOOTER ── */
+.footer { background:var(--navy); border-radius:8px; padding:8px; margin-top:4px; }
+.ftr { color:#aab4cc; font-size:9px; font-style:italic; text-align:center; line-height:1.7; }
+
+/* ── SETTINGS FORM ── */
+.setting-row { display:flex; flex-direction:column; gap:3px; margin-bottom:10px; }
+.setting-row label { font-size:10px; font-weight:bold; color:#555; letter-spacing:.5px; }
+.setting-row input { border:1.5px solid #ccc; border-radius:6px; padding:7px 8px;
+  font-size:12px; font-family:Arial,sans-serif; width:100%; }
+.setting-row input:focus { outline:none; border-color:var(--amber); }
+.btn { padding:10px; border-radius:8px; font-size:12px; font-weight:bold;
+  border:none; cursor:pointer; width:100%; margin-bottom:6px; }
+.btn-save { background:var(--green); color:#fff; }
+.btn-reload { background:var(--navy); color:#fff; }
+.setting-section { font-size:10px; font-weight:bold; letter-spacing:.8px; color:#888;
+  margin:12px 0 6px; padding-bottom:4px; border-bottom:1px solid #eee; }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-btn active" onclick="showPage('live')" id="nb-live"><span class="ni">📡</span>LIVE</div>
+  <div class="nav-btn" onclick="showPage('h1')"   id="nb-h1"><span class="ni">🟢</span>H1</div>
+  <div class="nav-btn" onclick="showPage('h2')"   id="nb-h2"><span class="ni">🔴</span>H2</div>
+  <div class="nav-btn" onclick="showPage('data')" id="nb-data"><span class="ni">📊</span>DATA</div>
+  <div class="nav-btn" onclick="showPage('cfg')"  id="nb-cfg"><span class="ni">⚙️</span>SETUP</div>
+</div>
+
+<!-- ════════════════ LIVE PAGE ════════════════ -->
+<div class="page active" id="page-live">
+
+  <div id="msg-area"></div>
+
+  <div class="status-bar">
+    <div>
+      <div class="status-price" id="cur-price">---</div>
+      <div style="font-size:10px;color:#aab4cc;margin-top:2px;" id="cur-time">waiting for data…</div>
+    </div>
+    <div class="status-right">
+      <span id="hypo-tag" class="status-tag tag-neutral">⏳ LOADING</span><br>
+      <span id="ps-count" style="font-size:10px;">Permission slips: 0/3</span><br>
+      <span id="last-update" style="font-size:9px;">never updated</span>
+    </div>
+  </div>
+
+  <div class="spark-wrap">
+    <canvas id="spark" height="60"></canvas>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📍 LEVEL LADDER — LIVE</div>
+    <table class="ladder" id="level-ladder">
+      <tbody id="ladder-body">
+        <tr><td colspan="3" style="text-align:center;color:#aaa;padding:12px;">Loading levels…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div id="hypo-status-box" class="hypo-status hs-wait">
+    <div class="hs-label">⏳ WAITING FOR DATA</div>
+    <div class="hs-text">Configure levels in SETUP, then the dashboard will assess hypothesis status live.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">✅ PERMISSION SLIPS — LIVE STATUS</div>
+    <div class="ps-grid" id="ps-grid">
+      <div class="ps-item ps-pending"><div class="ps-check">?</div><div class="ps-text">Loading…</div></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ════════════════ H1 PAGE ════════════════ -->
+<div class="page" id="page-h1">
+  <div id="h1-price-bar" class="status-bar" style="margin-bottom:8px;">
+    <div><div class="status-price" id="h1-cur">---</div></div>
+    <div class="status-right"><span id="h1-tag" class="status-tag tag-neutral">H1 STATUS</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title" id="h1-title">H1 — PRIMARY HYPOTHESIS</div>
+    <div style="font-size:11.5px;line-height:1.6;color:#333;" id="h1-subtitle">Loading…</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">⚡ TRIGGER SEQUENCE</div>
+    <div id="h1-triggers" style="font-size:11.5px;line-height:1.7;"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">✅ PERMISSION SLIPS (2 OF 3)</div>
+    <div class="ps-grid" id="h1-ps"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🎯 ENTRY TYPES</div>
+    <div style="font-size:11.5px;line-height:1.7;" id="h1-entries"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🏁 TARGETS — LIVE TRACKING</div>
+    <div id="h1-targets"></div>
+  </div>
+
+  <div id="h1-invalid" class="invalid-g" style="border:2px solid #1a7a1a;background:#f8fff8;border-radius:8px;padding:10px;margin-bottom:8px;font-size:11.5px;line-height:1.5;">
+    <div style="font-size:10px;font-weight:bold;color:#1a7a1a;margin-bottom:4px;">❌ INVALIDATION</div>
+    <div id="h1-invalid-text">Loading…</div>
+  </div>
+</div>
+
+<!-- ════════════════ H2 PAGE ════════════════ -->
+<div class="page" id="page-h2">
+  <div class="status-bar" style="margin-bottom:8px;">
+    <div><div class="status-price" id="h2-cur">---</div></div>
+    <div class="status-right"><span id="h2-tag" class="status-tag tag-neutral">H2 STATUS</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title" id="h2-title">H2 — SECONDARY HYPOTHESIS</div>
+    <div style="font-size:11.5px;line-height:1.6;color:#333;" id="h2-subtitle">Loading…</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">⚡ TRIGGER SEQUENCE</div>
+    <div id="h2-triggers" style="font-size:11.5px;line-height:1.7;"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">✅ PERMISSION SLIPS (2 OF 3)</div>
+    <div class="ps-grid" id="h2-ps"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🎯 ENTRY TYPES</div>
+    <div style="font-size:11.5px;line-height:1.7;" id="h2-entries"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🏁 TARGETS — LIVE TRACKING</div>
+    <div id="h2-targets"></div>
+  </div>
+
+  <div id="h2-invalid" class="invalid-r" style="border:2px solid #c0392b;background:#fff8f8;border-radius:8px;padding:10px;margin-bottom:8px;font-size:11.5px;line-height:1.5;">
+    <div style="font-size:10px;font-weight:bold;color:#c0392b;margin-bottom:4px;">❌ INVALIDATION</div>
+    <div id="h2-invalid-text">Loading…</div>
+  </div>
+</div>
+
+<!-- ════════════════ DATA PAGE ════════════════ -->
+<div class="page" id="page-data">
+  <div class="card">
+    <div class="card-title">📊 LIVE DATA — LAST BAR</div>
+    <div class="data-grid" id="data-grid">
+      <div class="data-cell"><div class="dc-label">CLOSE</div><div class="dc-value" id="d-close">---</div></div>
+      <div class="data-cell"><div class="dc-label">OPEN</div><div class="dc-value" id="d-open">---</div></div>
+      <div class="data-cell"><div class="dc-label">HIGH</div><div class="dc-value up" id="d-high">---</div></div>
+      <div class="data-cell"><div class="dc-label">LOW</div><div class="dc-value down" id="d-low">---</div></div>
+      <div class="data-cell"><div class="dc-label">HOD</div><div class="dc-value up" id="d-hod">---</div></div>
+      <div class="data-cell"><div class="dc-label">LOD</div><div class="dc-value down" id="d-lod">---</div></div>
+      <div class="data-cell"><div class="dc-label">VWAP</div><div class="dc-value" id="d-vwap">---</div></div>
+      <div class="data-cell"><div class="dc-label">VPOC</div><div class="dc-value" id="d-vpoc">---</div></div>
+      <div class="data-cell"><div class="dc-label">VAH (RTH)</div><div class="dc-value" id="d-vah">---</div></div>
+      <div class="data-cell"><div class="dc-label">VAL (RTH)</div><div class="dc-value" id="d-val">---</div></div>
+      <div class="data-cell"><div class="dc-label">ASIA HIGH</div><div class="dc-value" id="d-asiah">---</div></div>
+      <div class="data-cell"><div class="dc-label">ASIA LOW</div><div class="dc-value" id="d-asial">---</div></div>
+      <div class="data-cell"><div class="dc-label">LON HIGH</div><div class="dc-value" id="d-lonh">---</div></div>
+      <div class="data-cell"><div class="dc-label">LON LOW</div><div class="dc-value" id="d-lonl">---</div></div>
+      <div class="data-cell"><div class="dc-label">BAR TIME</div><div class="dc-value" style="font-size:11px;" id="d-time">---</div></div>
+      <div class="data-cell"><div class="dc-label">VOLUME</div><div class="dc-value" id="d-vol">---</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📡 FEED STATUS</div>
+    <div id="feed-status" style="font-size:11.5px;line-height:1.7;"></div>
+  </div>
+</div>
+
+<!-- ════════════════ SETUP PAGE ════════════════ -->
+<div class="page" id="page-cfg">
+  <div class="card">
+    <div class="card-title">⚙️ DATA FEED</div>
+    <div class="setting-row">
+      <label>GITHUB RAW FILE URL</label>
+      <input id="cfg-url" type="text" placeholder="https://raw.githubusercontent.com/user/repo/main/es_1min.txt" />
+    </div>
+    <div class="setting-row">
+      <label>REFRESH INTERVAL (seconds)</label>
+      <input id="cfg-interval" type="number" value="60" min="10" max="300" />
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📐 H1 — PRIMARY HYPOTHESIS</div>
+    <div class="setting-row"><label>H1 LABEL (short)</label><input id="h1-label" value="Long / Short-Cover Continuation" /></div>
+    <div class="setting-row"><label>H1 DIRECTION</label>
+      <select id="h1-dir" style="border:1.5px solid #ccc;border-radius:6px;padding:7px 8px;font-size:12px;width:100%;">
+        <option value="long">Long ↑</option><option value="short">Short ↓</option>
+      </select>
+    </div>
+    <div class="setting-row"><label>H1 GATE / KEY LEVEL (price)</label><input id="h1-gate" type="number" step="0.25" placeholder="7567.25" /></div>
+    <div class="setting-row"><label>H1 GATE LOWER (if range, else same)</label><input id="h1-gate2" type="number" step="0.25" placeholder="7565.75" /></div>
+    <div class="setting-row"><label>H1 WRONG LINE (hard invalidation price)</label><input id="h1-wrong" type="number" step="0.25" placeholder="7562.00" /></div>
+    <div class="setting-row"><label>H1 T1</label><input id="h1-t1" type="number" step="0.25" placeholder="7583.00" /></div>
+    <div class="setting-row"><label>H1 T2</label><input id="h1-t2" type="number" step="0.25" placeholder="7600.00" /></div>
+    <div class="setting-row"><label>H1 T3</label><input id="h1-t3" type="number" step="0.25" placeholder="7620.00" /></div>
+    <div class="setting-row"><label>H1 TRIGGER (text)</label><input id="h1-trig" value="Hold above 7567.25–7565.75 → build higher-lows → push 7583.00" /></div>
+    <div class="setting-row"><label>H1 PERM SLIP 1</label><input id="h1-ps1" value="Acceptance: sustained trade above the gate shelf" /></div>
+    <div class="setting-row"><label>H1 PERM SLIP 2</label><input id="h1-ps2" value="Structure: higher-lows hold above gate" /></div>
+    <div class="setting-row"><label>H1 PERM SLIP 3</label><input id="h1-ps3" value="Orderflow: buyers defend pullbacks to gate" /></div>
+    <div class="setting-row"><label>H1 ENTRY AGG</label><input id="h1-ea" value="Buy first pullback that holds the gate shelf" /></div>
+    <div class="setting-row"><label>H1 ENTRY STD</label><input id="h1-es" value="Buy gate retest hold after initial acceptance" /></div>
+    <div class="setting-row"><label>H1 ENTRY CONS</label><input id="h1-ec" value="Buy only after acceptance above T1" /></div>
+    <div class="setting-row"><label>H1 INVALIDATION TEXT</label><input id="h1-inv" value="Acceptance back below gate lower / wrong line" /></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📐 H2 — SECONDARY HYPOTHESIS</div>
+    <div class="setting-row"><label>H2 LABEL (short)</label><input id="h2-label" value="Short / Failed Breakout Rotation" /></div>
+    <div class="setting-row"><label>H2 DIRECTION</label>
+      <select id="h2-dir" style="border:1.5px solid #ccc;border-radius:6px;padding:7px 8px;font-size:12px;width:100%;">
+        <option value="short">Short ↓</option><option value="long">Long ↑</option>
+      </select>
+    </div>
+    <div class="setting-row"><label>H2 GATE / KEY LEVEL (price)</label><input id="h2-gate" type="number" step="0.25" placeholder="7562.00" /></div>
+    <div class="setting-row"><label>H2 WRONG LINE (hard invalidation price)</label><input id="h2-wrong" type="number" step="0.25" placeholder="7567.25" /></div>
+    <div class="setting-row"><label>H2 T1</label><input id="h2-t1" type="number" step="0.25" placeholder="7562.00" /></div>
+    <div class="setting-row"><label>H2 T2</label><input id="h2-t2" type="number" step="0.25" placeholder="7560.00" /></div>
+    <div class="setting-row"><label>H2 T3</label><input id="h2-t3" type="number" step="0.25" placeholder="7557.75" /></div>
+    <div class="setting-row"><label>H2 TRIGGER (text)</label><input id="h2-trig" value="Reject above 7575 → lose gate → re-enter value → rotate to T1 → T2" /></div>
+    <div class="setting-row"><label>H2 PERM SLIP 1</label><input id="h2-ps1" value="Acceptance: sustained trade back below VAH" /></div>
+    <div class="setting-row"><label>H2 PERM SLIP 2</label><input id="h2-ps2" value="Structure: lower-highs form under gate" /></div>
+    <div class="setting-row"><label>H2 PERM SLIP 3</label><input id="h2-ps3" value="Orderflow: offers cap rallies; buyers fail gate" /></div>
+    <div class="setting-row"><label>H2 ENTRY AGG</label><input id="h2-ea" value="Sell failed reclaim of open → gate after rejection" /></div>
+    <div class="setting-row"><label>H2 ENTRY STD</label><input id="h2-es" value="Sell H2 gate retest reject after value re-entry" /></div>
+    <div class="setting-row"><label>H2 ENTRY CONS</label><input id="h2-ec" value="Sell only after acceptance below T1" /></div>
+    <div class="setting-row"><label>H2 INVALIDATION TEXT</label><input id="h2-inv" value="Reclaim + acceptance above H1 gate / wrong line" /></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📍 ADDITIONAL KEY LEVELS (optional — display only)</div>
+    <div class="setting-row"><label>PRIOR SETTLE / CLOSE</label><input id="lvl-settle" type="number" step="0.25" placeholder="7570.75" /></div>
+    <div class="setting-row"><label>PRIOR RTH HIGH</label><input id="lvl-rhigh" type="number" step="0.25" placeholder="7583.00" /></div>
+    <div class="setting-row"><label>PRIOR RTH LOW</label><input id="lvl-rlow" type="number" step="0.25" placeholder="7504.25" /></div>
+    <div class="setting-row"><label>NY OPEN PRICE</label><input id="lvl-nyopen" type="number" step="0.25" placeholder="7575.00" /></div>
+    <div class="setting-row"><label>UPSIDE EXT 1</label><input id="lvl-ext1" type="number" step="0.25" placeholder="7600.00" /></div>
+    <div class="setting-row"><label>UPSIDE EXT 2</label><input id="lvl-ext2" type="number" step="0.25" placeholder="7620.00" /></div>
+  </div>
+
+  <button class="btn btn-save" onclick="saveConfig()">💾 Save &amp; Apply</button>
+  <button class="btn btn-reload" onclick="forceFetch()">🔄 Force Refresh Data Now</button>
+
+  <div id="save-msg" style="text-align:center;font-size:11px;color:#1a7a1a;margin-top:6px;"></div>
+
+  <div class="footer" style="margin-top:10px;">
+    <div class="ftr">GFund Live Desk · Settings stored in browser localStorage<br>Data fetched from GitHub Raw every refresh interval</div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+var state = {
+  price: null, open: null, high: null, low: null,
+  hod: null, lod: null, vwap: null, vpoc: null,
+  vah: null, val: null, asiaH: null, asiaL: null,
+  lonH: null, lonL: null, vol: null, time: '',
+  prevPrice: null, priceHistory: [], fetchCount: 0,
+  lastFetchOk: false, lastFetchTime: null, lastFetchError: ''
+};
+
+var cfg = {};
+var refreshTimer = null;
+
+// ═══════════════════════════════════════════════════════════════
+// CONFIG — load / save
+// ═══════════════════════════════════════════════════════════════
+var DEFAULTS = {
+  url: '', interval: 60,
+  h1Label:'Long / Short-Cover Continuation', h1Dir:'long',
+  h1Gate:0, h1Gate2:0, h1Wrong:0,
+  h1T1:0, h1T2:0, h1T3:0,
+  h1Trig:'Hold above gate → build higher-lows → push T1',
+  h1Ps1:'Acceptance: sustained trade above gate', h1Ps2:'Structure: higher-lows above gate',
+  h1Ps3:'Orderflow: buyers defend pullbacks',
+  h1Ea:'Buy first pullback that holds gate', h1Es:'Buy gate retest hold',
+  h1Ec:'Buy only after T1 acceptance', h1Inv:'Acceptance below gate lower',
+  h2Label:'Short / Failed Breakout Rotation', h2Dir:'short',
+  h2Gate:0, h2Wrong:0,
+  h2T1:0, h2T2:0, h2T3:0,
+  h2Trig:'Reject → lose gate → rotate T1 → T2',
+  h2Ps1:'Acceptance: below H2 gate', h2Ps2:'Structure: lower-highs under gate',
+  h2Ps3:'Orderflow: offers cap rallies',
+  h2Ea:'Sell failed reclaim after rejection', h2Es:'Sell gate retest reject',
+  h2Ec:'Sell only after T1 acceptance below', h2Inv:'Reclaim above H1 wrong line',
+  lvlSettle:0, lvlRhigh:0, lvlRlow:0, lvlNyopen:0, lvlExt1:0, lvlExt2:0
+};
+
+function loadConfig() {
+  try { cfg = JSON.parse(localStorage.getItem('gfund_cfg') || '{}'); } catch(e) { cfg = {}; }
+  Object.keys(DEFAULTS).forEach(function(k){ if(cfg[k]===undefined) cfg[k]=DEFAULTS[k]; });
+  applyConfigToForm();
+}
+
+function applyConfigToForm() {
+  var map = {
+    'cfg-url':'url','cfg-interval':'interval',
+    'h1-label':'h1Label','h1-dir':'h1Dir',
+    'h1-gate':'h1Gate','h1-gate2':'h1Gate2','h1-wrong':'h1Wrong',
+    'h1-t1':'h1T1','h1-t2':'h1T2','h1-t3':'h1T3',
+    'h1-trig':'h1Trig','h1-ps1':'h1Ps1','h1-ps2':'h1Ps2','h1-ps3':'h1Ps3',
+    'h1-ea':'h1Ea','h1-es':'h1Es','h1-ec':'h1Ec','h1-inv':'h1Inv',
+    'h2-label':'h2Label','h2-dir':'h2Dir',
+    'h2-gate':'h2Gate','h2-wrong':'h2Wrong',
+    'h2-t1':'h2T1','h2-t2':'h2T2','h2-t3':'h2T3',
+    'h2-trig':'h2Trig','h2-ps1':'h2Ps1','h2-ps2':'h2Ps2','h2-ps3':'h2Ps3',
+    'h2-ea':'h2Ea','h2-es':'h2Es','h2-ec':'h2Ec','h2-inv':'h2Inv',
+    'lvl-settle':'lvlSettle','lvl-rhigh':'lvlRhigh','lvl-rlow':'lvlRlow',
+    'lvl-nyopen':'lvlNyopen','lvl-ext1':'lvlExt1','lvl-ext2':'lvlExt2'
+  };
+  Object.keys(map).forEach(function(id){
+    var el = document.getElementById(id);
+    if(el) el.value = cfg[map[id]] || '';
+  });
+}
+
+function saveConfig() {
+  var map = {
+    'cfg-url':'url','cfg-interval':'interval',
+    'h1-label':'h1Label','h1-dir':'h1Dir',
+    'h1-gate':'h1Gate','h1-gate2':'h1Gate2','h1-wrong':'h1Wrong',
+    'h1-t1':'h1T1','h1-t2':'h1T2','h1-t3':'h1T3',
+    'h1-trig':'h1Trig','h1-ps1':'h1Ps1','h1-ps2':'h1Ps2','h1-ps3':'h1Ps3',
+    'h1-ea':'h1Ea','h1-es':'h1Es','h1-ec':'h1Ec','h1-inv':'h1Inv',
+    'h2-label':'h2Label','h2-dir':'h2Dir',
+    'h2-gate':'h2Gate','h2-wrong':'h2Wrong',
+    'h2-t1':'h2T1','h2-t2':'h2T2','h2-t3':'h2T3',
+    'h2-trig':'h2Trig','h2-ps1':'h2Ps1','h2-ps2':'h2Ps2','h2-ps3':'h2Ps3',
+    'h2-ea':'h2Ea','h2-es':'h2Es','h2-ec':'h2Ec','h2-inv':'h2Inv',
+    'lvl-settle':'lvlSettle','lvl-rhigh':'lvlRhigh','lvl-rlow':'lvlRlow',
+    'lvl-nyopen':'lvlNyopen','lvl-ext1':'lvlExt1','lvl-ext2':'lvlExt2'
+  };
+  Object.keys(map).forEach(function(id){
+    var el = document.getElementById(id);
+    if(!el) return;
+    var v = el.value.trim();
+    var numKeys = ['h1Gate','h1Gate2','h1Wrong','h1T1','h1T2','h1T3',
+                   'h2Gate','h2Wrong','h2T1','h2T2','h2T3',
+                   'lvlSettle','lvlRhigh','lvlRlow','lvlNyopen','lvlExt1','lvlExt2','interval'];
+    if(numKeys.indexOf(map[id]) > -1) cfg[map[id]] = parseFloat(v) || 0;
+    else cfg[map[id]] = v;
+  });
+  localStorage.setItem('gfund_cfg', JSON.stringify(cfg));
+  document.getElementById('save-msg').textContent = '✓ Saved — restarting data feed…';
+  setTimeout(function(){ document.getElementById('save-msg').textContent=''; }, 3000);
+  startFeed();
+  renderHypoPages();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DATA FETCH + PARSE
+// ═══════════════════════════════════════════════════════════════
+// Column indices (0-based):
+// 0=Date 1=Time 2=Open 3=High 4=Low 5=Last(Close)
+// 6=Volume  7=Trades  8=OHLCAvg  9=HLCAvg  10=HLAvg
+// 11=BidVol 12=AskVol
+// 13–18 = IB High Ext 6..1 (RTH)
+// 19 = RTH High (HoD)
+// 20 = IB Mid (RTH)
+// 21 = RTH Low (LoD)
+// 22–27 = IB Low Ext 1..6 (RTH)
+// 28 = VWAP
+// 29–36 = VWAP bands
+// 37–42 = IB High Ext (Asia)
+// 43 = Asia High
+// 44 = IB Mid (Asia)
+// 45 = Asia Low
+// 46–51 = IB Low Ext (Asia)
+// 52–57 = IB High Ext (London)
+// 58 = London High
+// 59 = IB Mid (London)
+// 60 = London Low
+// 61–66 = IB Low Ext (London)
+// 67 = Rel Vol SD
+// 68 = POC | 69 = VAH | 70 = VAL | 71 = VWAP  (set 1)
+// 72 = POC | 73 = VAH | 74 = VAL | 75 = VWAP  (set 2)
+// 76 = POC | 77 = VAH | 78 = VAL | 79 = VWAP  (set 3)
+// 80 = POC | 81 = VAH | 82 = VAL | 83 = VWAP  (set 4)
+// 84 = POC | 85 = VAH | 86 = VAL | 87 = VWAP  (set 5)
+// 88 = VPOC | 89 = VAH(RTH) | 90 = VAL(RTH) | 91 = VWAP
+
+function col(parts, idx) {
+  if(idx >= parts.length) return 0;
+  return parseFloat(parts[idx].trim()) || 0;
+}
+
+function parseLastBar(text) {
+  var lines = text.trim().split('\n');
+  // Skip header line(s) — find last data line (not starting with letters)
+  var dataLines = lines.filter(function(l){
+    var t = l.trim();
+    return t.length > 0 && /^\d{4}/.test(t);
+  });
+  if(dataLines.length === 0) return null;
+  var last = dataLines[dataLines.length - 1];
+  var p = last.split(',');
+  if(p.length < 6) return null;
+
+  return {
+    time:  p[0].trim() + ' ' + (p[1]||'').trim(),
+    open:  col(p,2), high: col(p,3), low:  col(p,4), close: col(p,5),
+    vol:   col(p,6),
+    hod:   col(p,19), lod: col(p,21),
+    vwap:  col(p,28),
+    asiaH: col(p,43), asiaL: col(p,45),
+    lonH:  col(p,58), lonL:  col(p,60),
+    vpoc:  col(p,88), vah:   col(p,89), val:   col(p,90)
+  };
+}
+
+function fetchData() {
+  var url = cfg.url;
+  if(!url) {
+    showMsg('error','⚙️ No data URL configured — go to SETUP and enter your GitHub Raw file URL.');
+    return;
+  }
+  // Add cache-buster
+  var bustUrl = url + (url.indexOf('?')>-1 ? '&' : '?') + '_t=' + Date.now();
+  fetch(bustUrl)
+    .then(function(r){
+      if(!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    })
+    .then(function(text){
+      var bar = parseLastBar(text);
+      if(!bar) throw new Error('No valid data lines found');
+      state.prevPrice = state.price;
+      state.price = bar.close;
+      state.open  = bar.open;  state.high  = bar.high;  state.low   = bar.low;
+      state.hod   = bar.hod;   state.lod   = bar.lod;   state.vwap  = bar.vwap;
+      state.asiaH = bar.asiaH; state.asiaL = bar.asiaL;
+      state.lonH  = bar.lonH;  state.lonL  = bar.lonL;
+      state.vpoc  = bar.vpoc;  state.vah   = bar.vah;   state.val   = bar.val;
+      state.vol   = bar.vol;   state.time  = bar.time;
+      state.fetchCount++;
+      state.lastFetchOk   = true;
+      state.lastFetchTime = new Date();
+      state.lastFetchError = '';
+      if(state.price) {
+        state.priceHistory.push(state.price);
+        if(state.priceHistory.length > 60) state.priceHistory.shift();
+      }
+      clearMsg();
+      updateAll();
+    })
+    .catch(function(err){
+      state.lastFetchOk    = false;
+      state.lastFetchError = err.message;
+      showMsg('error','❌ Fetch error: ' + err.message +
+        '<br><span style="font-size:10px;">URL: ' + url + '</span>');
+      updateFeedStatus();
+    });
+}
+
+function startFeed() {
+  if(refreshTimer) clearInterval(refreshTimer);
+  fetchData();
+  var interval = Math.max(10, parseInt(cfg.interval)||60) * 1000;
+  refreshTimer = setInterval(fetchData, interval);
+}
+
+function forceFetch() { fetchData(); }
+
+// ═══════════════════════════════════════════════════════════════
+// LOGIC — hypothesis assessment
+// ═══════════════════════════════════════════════════════════════
+function assessHypos(p) {
+  if(!p || !cfg.h1Gate) return { hypo:'wait', h1ps:0, h2ps:0 };
+  var g1 = parseFloat(cfg.h1Gate)||0;
+  var g2 = parseFloat(cfg.h1Gate2)||g1;
+  var gGate = Math.min(g1,g2); // lower of the two gates
+  var h1Wrong = parseFloat(cfg.h1Wrong)||0;
+  var h2Gate  = parseFloat(cfg.h2Gate)||0;
+  var h2Wrong = parseFloat(cfg.h2Wrong)||0;
+  var h1Dir   = cfg.h1Dir;
+
+  // H1 permission slips (simplified live assessment)
+  var h1ps = 0;
+  if(h1Dir === 'long') {
+    if(p > gGate) h1ps++;                              // PS1: above gate = acceptance
+    if(p > gGate && (!h1Wrong || p > h1Wrong)) h1ps++;// PS2: structure above wrong line
+    if(state.hod && p > gGate) h1ps++;                 // PS3: price making progress
+  } else {
+    if(p < gGate) h1ps++;
+    if(p < gGate && (!h1Wrong || p < h1Wrong)) h1ps++;
+    if(state.lod && p < gGate) h1ps++;
+  }
+  h1ps = Math.min(h1ps, 3);
+
+  // H2 permission slips
+  var h2ps = 0;
+  var h2Dir = cfg.h2Dir;
+  if(h2Dir === 'short') {
+    if(h2Gate && p < h2Gate) h2ps++;
+    if(h2Gate && p < h2Gate - 0.5) h2ps++;
+    if(state.val && p < state.val) h2ps++;
+  } else {
+    if(h2Gate && p > h2Gate) h2ps++;
+    if(h2Gate && p > h2Gate + 0.5) h2ps++;
+    if(state.vah && p > state.vah) h2ps++;
+  }
+  h2ps = Math.min(h2ps, 3);
+
+  // Active hypothesis
+  var h1Wrong_triggered = h1Dir==='long' ? (h1Wrong && p < h1Wrong) : (h1Wrong && p > h1Wrong);
+  var h2Wrong_triggered = h2Dir==='short' ? (h2Wrong && p > h2Wrong) : (h2Wrong && p < h2Wrong);
+
+  var hypo = 'wait';
+  if(h1Wrong_triggered) hypo = 'h2';
+  else if(h2Wrong_triggered) hypo = 'h1';
+  else if(h1ps >= 2 && h1ps > h2ps) hypo = 'h1';
+  else if(h2ps >= 2 && h2ps > h1ps) hypo = 'h2';
+  else if(h1ps >= 2) hypo = 'h1';
+
+  return { hypo:hypo, h1ps:h1ps, h2ps:h2ps };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════════════
+function fmt(v) { return v ? v.toFixed(2) : '—'; }
+
+function updateAll() {
+  var p = state.price;
+  var ass = assessHypos(p);
+  updateStatusBar(p, ass);
+  updateLadder(p);
+  updatePSGrid(ass);
+  updateHypoStatusBox(ass);
+  updateDataPage();
+  updateFeedStatus();
+  updateH1H2Pages(p, ass);
+  drawSparkline();
+}
+
+function updateStatusBar(p, ass) {
+  var el = document.getElementById('cur-price');
+  el.textContent = p ? p.toFixed(2) : '---';
+  el.className = 'status-price' + (state.prevPrice && p > state.prevPrice ? ' up' : state.prevPrice && p < state.prevPrice ? ' down' : '');
+  document.getElementById('cur-time').textContent = state.time || '—';
+  var tag = document.getElementById('hypo-tag');
+  if(ass.hypo==='h1')   { tag.textContent='✅ H1 ACTIVE'; tag.className='status-tag tag-h1'; }
+  else if(ass.hypo==='h2') { tag.textContent='⚠ H2 ACTIVE'; tag.className='status-tag tag-h2'; }
+  else                  { tag.textContent='⏳ WAIT ZONE'; tag.className='status-tag tag-wait'; }
+  document.getElementById('ps-count').textContent =
+    'H1: '+ass.h1ps+'/3 · H2: '+ass.h2ps+'/3';
+  var lu = document.getElementById('last-update');
+  lu.textContent = state.lastFetchTime ?
+    'Updated: '+state.lastFetchTime.toLocaleTimeString() : 'never';
+  // mirror price to other pages
+  ['h1-cur','h2-cur'].forEach(function(id){
+    var e=document.getElementById(id); if(e) e.textContent=p?p.toFixed(2):'---';
+  });
+}
+
+function levelRows(p) {
+  var rows = [];
+  function add(label, price, note, cls) {
+    if(!price || price===0) return;
+    rows.push({ label:label, price:price, note:note||'', cls:cls||'' });
+  }
+  if(cfg.lvlExt2)    add('EXT 2',     cfg.lvlExt2,   'Extension target 2');
+  if(cfg.lvlExt1)    add('EXT 1',     cfg.lvlExt1,   'Extension target 1');
+  if(cfg.h1T3)       add('H1 T3',     cfg.h1T3,      'H1 target 3');
+  if(cfg.h1T2)       add('H1 T2',     cfg.h1T2,      'H1 target 2');
+  if(cfg.lvlRhigh)   add('RTH HIGH',  cfg.lvlRhigh,  'Prior RTH High');
+  if(cfg.h1T1)       add('H1 T1',     cfg.h1T1,      'H1 target 1 / H1 gate');
+  if(cfg.h1Gate)     add('H1 GATE',   cfg.h1Gate,    'H1 support shelf upper');
+  if(cfg.h1Gate2 && cfg.h1Gate2!==cfg.h1Gate) add('H1 GATE ↓', cfg.h1Gate2, 'H1 support shelf lower');
+  if(cfg.lvlSettle)  add('SETTLE',    cfg.lvlSettle, 'Prior settle / close ref');
+  if(state.vah)      add('VAH',       state.vah,     'Value Area High','lv-vah');
+  if(state.vpoc)     add('VPOC',      state.vpoc,    'Value Area POC','lv-poc');
+  if(state.val)      add('VAL',       state.val,     'Value Area Low','lv-val');
+  if(state.vwap)     add('VWAP',      state.vwap,    'VWAP');
+  if(cfg.h2Gate)     add('H2 GATE',   cfg.h2Gate,    'H2 trigger gate');
+  if(cfg.h2T1)       add('H2 T1',     cfg.h2T1,      'H2 target 1');
+  if(cfg.h2T2)       add('H2 T2',     cfg.h2T2,      'H2 target 2');
+  if(cfg.h2T3)       add('H2 T3',     cfg.h2T3,      'H2 target 3');
+  if(state.lonL)     add('LON LOW',   state.lonL,    'London Low');
+  if(state.asiaL)    add('ASIA LOW',  state.asiaL,   'Asia Low');
+  if(cfg.lvlRlow)    add('RTH LOW',   cfg.lvlRlow,   'Prior RTH Low');
+  // Sort descending by price
+  rows.sort(function(a,b){ return b.price-a.price; });
+  return rows;
+}
+
+function updateLadder(p) {
+  var rows = levelRows(p);
+  var tbody = document.getElementById('ladder-body');
+  var html = '';
+  var currentInserted = false;
+  for(var i=0;i<rows.length;i++) {
+    var r = rows[i];
+    var next = rows[i+1];
+    // Insert current price marker
+    if(p && !currentInserted && next && p >= next.price && p < r.price) {
+      html += '<tr class="lvl-cur"><td>▶ PRICE</td><td>' + p.toFixed(2) + '</td><td>Current</td></tr>';
+      currentInserted = true;
+    }
+    // Distance from current price
+    var dist = p ? (r.price - p).toFixed(2) : '';
+    var distStr = p ? (r.price > p ? '+'+dist : dist) : '';
+    // Row state
+    var rowCls = r.cls || '';
+    if(p) {
+      if(r.price > p) rowCls += ' lvl-above';
+      else rowCls += ' lvl-below';
+      // "at level" = within 1 tick (0.25)
+      if(Math.abs(r.price - p) <= 0.50) rowCls = r.cls + ' lvl-at';
+    }
+    html += '<tr class="'+rowCls.trim()+'"><td>'+r.label+'</td><td>'+r.price.toFixed(2)+'</td><td>'+r.note+' <span style="color:#aaa;font-size:10px;">'+distStr+'</span></td></tr>';
+  }
+  if(p && !currentInserted) {
+    html += '<tr class="lvl-cur"><td>▶ PRICE</td><td>' + p.toFixed(2) + '</td><td>Current</td></tr>';
+  }
+  tbody.innerHTML = html || '<tr><td colspan="3" style="text-align:center;color:#aaa;padding:10px;">No levels configured</td></tr>';
+}
+
+function psHtml(text, state_ps) {
+  var cls = state_ps==='ok' ? 'ps-ok' : state_ps==='fail' ? 'ps-fail' : 'ps-pending';
+  var icon = state_ps==='ok' ? '✓' : state_ps==='fail' ? '✗' : '?';
+  return '<div class="ps-item '+cls+'"><div class="ps-check">'+icon+'</div><div class="ps-text">'+text+'</div></div>';
+}
+
+function updatePSGrid(ass) {
+  var p = state.price;
+  var g1 = parseFloat(cfg.h1Gate)||0;
+  var g2 = parseFloat(cfg.h1Gate2)||g1;
+  var gGate = Math.min(g1,g2);
+  var h1Dir = cfg.h1Dir;
+
+  var ps1 = p ? (h1Dir==='long' ? (p > gGate ? 'ok':'pending') : (p < gGate ? 'ok':'pending')) : 'pending';
+  var ps2 = ass.h1ps >= 2 ? 'ok' : 'pending';
+  var ps3 = ass.h1ps >= 3 ? 'ok' : 'pending';
+
+  document.getElementById('ps-grid').innerHTML =
+    psHtml(cfg.h1Ps1||'PS 1', ps1) +
+    psHtml(cfg.h1Ps2||'PS 2', ps2) +
+    psHtml(cfg.h1Ps3||'PS 3', ps3);
+}
+
+function updateHypoStatusBox(ass) {
+  var box = document.getElementById('hypo-status-box');
+  var p = state.price;
+  if(ass.hypo==='h1') {
+    box.className='hypo-status hs-green';
+    box.innerHTML='<div class="hs-label">✅ H1 ACTIVE — '+cfg.h1Label+'</div>'+
+      '<div class="hs-text">Price is above H1 gate. '+ass.h1ps+'/3 permission slips triggered.<br>'+
+      (cfg.h1Dir==='long'?'Watch: ':'Watching: ')+
+      'T1 = '+(cfg.h1T1||'—')+' · T2 = '+(cfg.h1T2||'—')+'<br>'+
+      'Wrong line: <b>'+(cfg.h1Wrong||'—')+'</b></div>';
+  } else if(ass.hypo==='h2') {
+    box.className='hypo-status hs-red';
+    box.innerHTML='<div class="hs-label">⚠ H2 ACTIVE — '+cfg.h2Label+'</div>'+
+      '<div class="hs-text">Price is below H2 gate. '+ass.h2ps+'/3 permission slips triggered.<br>'+
+      'T1 = '+(cfg.h2T1||'—')+' · T2 = '+(cfg.h2T2||'—')+'<br>'+
+      'Wrong line: <b>'+(cfg.h2Wrong||'—')+'</b></div>';
+  } else {
+    box.className='hypo-status hs-wait';
+    box.innerHTML='<div class="hs-label">⏳ WAIT ZONE — No Clear Hypothesis Active</div>'+
+      '<div class="hs-text">Price between gates. H1: '+ass.h1ps+'/3 · H2: '+ass.h2ps+'/3<br>'+
+      'Require acceptance above H1 gate ('+(cfg.h1Gate||'—')+') for H1<br>'+
+      'or acceptance below H2 gate ('+(cfg.h2Gate||'—')+') for H2.</div>';
+  }
+}
+
+function targetHtml(num, price, pillCls, cur) {
+  if(!price) return '';
+  var hit = cur && ((pillCls.indexOf('tg')>-1 && cur>=price) || (pillCls.indexOf('tr')>-1 && cur<=price));
+  return '<div class="target-row"><span class="t-pill '+pillCls+'">T'+num+'</span>'+
+    '<span class="t-text'+(hit?' t-hit':'')+'">'+(price?price.toFixed(2):'—')+'</span>'+
+    (hit ? '<span style="font-size:10px;color:#1a7a1a;margin-left:4px;">✓ HIT</span>' : '')+'</div>';
+}
+
+function updateH1H2Pages(p, ass) {
+  // H1
+  document.getElementById('h1-title').textContent = 'H1 — ' + (cfg.h1Label||'Primary Hypothesis');
+  document.getElementById('h1-subtitle').textContent = cfg.h1Trig||'—';
+  var h1t = document.getElementById('h1-tag');
+  if(ass.hypo==='h1'){ h1t.textContent='✅ ACTIVE'; h1t.className='status-tag tag-h1'; }
+  else if(ass.hypo==='h2'){ h1t.textContent='⚠ INVALID'; h1t.className='status-tag tag-h2'; }
+  else { h1t.textContent='⏳ WAIT'; h1t.className='status-tag tag-wait'; }
+
+  document.getElementById('h1-triggers').innerHTML =
+    '① ' + (cfg.h1Ps1||'—') + '<br>' +
+    '② ' + (cfg.h1Ps2||'—') + '<br>' +
+    '③ ' + (cfg.h1Ps3||'—');
+
+  var g1=parseFloat(cfg.h1Gate)||0, g2=parseFloat(cfg.h1Gate2)||g1, gGate=Math.min(g1,g2);
+  var h1Dir=cfg.h1Dir;
+  var ps1 = p ? (h1Dir==='long'?(p>gGate?'ok':'pending'):(p<gGate?'ok':'pending')) : 'pending';
+  var ps2 = ass.h1ps>=2?'ok':'pending', ps3=ass.h1ps>=3?'ok':'pending';
+  document.getElementById('h1-ps').innerHTML =
+    psHtml(cfg.h1Ps1||'PS 1',ps1)+psHtml(cfg.h1Ps2||'PS 2',ps2)+psHtml(cfg.h1Ps3||'PS 3',ps3);
+
+  document.getElementById('h1-entries').innerHTML =
+    '<b style="font-size:9px;background:#1a7a1a;color:#fff;padding:1px 4px;border-radius:3px;">AGG</b> '+(cfg.h1Ea||'—')+'<br>'+
+    '<b style="font-size:9px;background:#1a7a1a;color:#fff;padding:1px 4px;border-radius:3px;">STD</b> '+(cfg.h1Es||'—')+'<br>'+
+    '<b style="font-size:9px;background:#1a7a1a;color:#fff;padding:1px 4px;border-radius:3px;">CONS</b> '+(cfg.h1Ec||'—');
+
+  var pc=cfg.h1Dir==='long';
+  document.getElementById('h1-targets').innerHTML =
+    targetHtml(1,parseFloat(cfg.h1T1),pc?'tg1':'tr1',p)+
+    targetHtml(2,parseFloat(cfg.h1T2),pc?'tg2':'tr2',p)+
+    targetHtml(3,parseFloat(cfg.h1T3),pc?'tg3':'tr3',p);
+  document.getElementById('h1-invalid-text').textContent = cfg.h1Inv||'—';
+
+  // H2
+  document.getElementById('h2-title').textContent = 'H2 — ' + (cfg.h2Label||'Secondary Hypothesis');
+  document.getElementById('h2-subtitle').textContent = cfg.h2Trig||'—';
+  var h2t=document.getElementById('h2-tag');
+  if(ass.hypo==='h2'){ h2t.textContent='⚠ ACTIVE'; h2t.className='status-tag tag-h2'; }
+  else if(ass.hypo==='h1'){ h2t.textContent='✅ INVALID'; h2t.className='status-tag tag-h1'; }
+  else { h2t.textContent='⏳ WAIT'; h2t.className='status-tag tag-wait'; }
+
+  document.getElementById('h2-triggers').innerHTML =
+    '① ' + (cfg.h2Ps1||'—') + '<br>' +
+    '② ' + (cfg.h2Ps2||'—') + '<br>' +
+    '③ ' + (cfg.h2Ps3||'—');
+
+  var h2g=parseFloat(cfg.h2Gate)||0, h2Dir=cfg.h2Dir;
+  var h2ps1=p?(h2Dir==='short'?(p<h2g?'ok':'pending'):(p>h2g?'ok':'pending')):'pending';
+  var h2ps2=ass.h2ps>=2?'ok':'pending', h2ps3=ass.h2ps>=3?'ok':'pending';
+  document.getElementById('h2-ps').innerHTML =
+    psHtml(cfg.h2Ps1||'PS 1',h2ps1)+psHtml(cfg.h2Ps2||'PS 2',h2ps2)+psHtml(cfg.h2Ps3||'PS 3',h2ps3);
+
+  document.getElementById('h2-entries').innerHTML =
+    '<b style="font-size:9px;background:#c0392b;color:#fff;padding:1px 4px;border-radius:3px;">AGG</b> '+(cfg.h2Ea||'—')+'<br>'+
+    '<b style="font-size:9px;background:#c0392b;color:#fff;padding:1px 4px;border-radius:3px;">STD</b> '+(cfg.h2Es||'—')+'<br>'+
+    '<b style="font-size:9px;background:#c0392b;color:#fff;padding:1px 4px;border-radius:3px;">CONS</b> '+(cfg.h2Ec||'—');
+
+  var pc2=cfg.h2Dir==='short';
+  document.getElementById('h2-targets').innerHTML =
+    targetHtml(1,parseFloat(cfg.h2T1),pc2?'tr1':'tg1',p)+
+    targetHtml(2,parseFloat(cfg.h2T2),pc2?'tr2':'tg2',p)+
+    targetHtml(3,parseFloat(cfg.h2T3),pc2?'tr3':'tg3',p);
+  document.getElementById('h2-invalid-text').textContent = cfg.h2Inv||'—';
+}
+
+function updateDataPage() {
+  var s = state;
+  function set(id,v,dec){ var e=document.getElementById(id); if(e)e.textContent=v?(typeof dec!=='undefined'?v.toFixed(dec):v):'---'; }
+  set('d-close',s.price,2); set('d-open',s.open,2); set('d-high',s.high,2); set('d-low',s.low,2);
+  set('d-hod',s.hod,2);     set('d-lod',s.lod,2);   set('d-vwap',s.vwap,2);
+  set('d-vpoc',s.vpoc,2);   set('d-vah',s.vah,2);   set('d-val',s.val,2);
+  set('d-asiah',s.asiaH,2); set('d-asial',s.asiaL,2);
+  set('d-lonh',s.lonH,2);   set('d-lonl',s.lonL,2);
+  set('d-vol',s.vol,0);
+  var te=document.getElementById('d-time'); if(te) te.textContent=s.time||'---';
+}
+
+function updateFeedStatus() {
+  var el = document.getElementById('feed-status');
+  if(!el) return;
+  var ok = state.lastFetchOk;
+  var t  = state.lastFetchTime ? state.lastFetchTime.toLocaleTimeString() : 'never';
+  var interval = (parseInt(cfg.interval)||60);
+  el.innerHTML =
+    '<b>Status:</b> ' + (ok ? '<span style="color:#1a7a1a;">✓ Connected</span>' : '<span style="color:#c0392b;">✗ Error</span>') + '<br>' +
+    '<b>Last update:</b> ' + t + '<br>' +
+    '<b>Fetch count:</b> ' + state.fetchCount + '<br>' +
+    '<b>Interval:</b> ' + interval + 's<br>' +
+    (state.lastFetchError ? '<b style="color:#c0392b;">Error:</b> ' + state.lastFetchError + '<br>' : '') +
+    '<b>URL:</b> <span style="font-size:9px;word-break:break-all;">' + (cfg.url||'not set') + '</span>';
+}
+
+function renderHypoPages() { updateH1H2Pages(state.price, assessHypos(state.price)); }
+
+// ═══════════════════════════════════════════════════════════════
+// SPARKLINE
+// ═══════════════════════════════════════════════════════════════
+function drawSparkline() {
+  var canvas = document.getElementById('spark');
+  var history = state.priceHistory;
+  if(!canvas || history.length < 2) return;
+  canvas.width  = canvas.offsetWidth  || 360;
+  canvas.height = 60;
+  var ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  var mn = Math.min.apply(null,history), mx = Math.max.apply(null,history);
+  var rng = mx-mn || 1;
+  var w=canvas.width, h=canvas.height, pad=4;
+  ctx.beginPath();
+  for(var i=0;i<history.length;i++) {
+    var x = pad + (i/(history.length-1))*(w-2*pad);
+    var y = h-pad - ((history[i]-mn)/rng)*(h-2*pad);
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  }
+  var last=history[history.length-1], first=history[0];
+  ctx.strokeStyle = last>=first ? '#1a7a1a' : '#c0392b';
+  ctx.lineWidth=2; ctx.stroke();
+  // Fill gradient
+  ctx.lineTo(w-pad,h-pad); ctx.lineTo(pad,h-pad); ctx.closePath();
+  var grad=ctx.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0, last>=first?'rgba(26,122,26,.25)':'rgba(192,57,43,.25)');
+  grad.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=grad; ctx.fill();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MSG
+// ═══════════════════════════════════════════════════════════════
+function showMsg(type, html) {
+  var a=document.getElementById('msg-area');
+  if(a) a.innerHTML='<div class="msg-box msg-'+type+'">'+html+'</div>';
+}
+function clearMsg() {
+  var a=document.getElementById('msg-area'); if(a) a.innerHTML='';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// NAV
+// ═══════════════════════════════════════════════════════════════
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+  document.querySelectorAll('.nav-btn').forEach(function(b){ b.classList.remove('active'); });
+  document.getElementById('page-'+name).classList.add('active');
+  document.getElementById('nb-'+name).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════
+window.addEventListener('load', function(){
+  loadConfig();
+  renderHypoPages();
+  if(cfg.url) startFeed();
+  else showMsg('error','⚙️ No data URL configured — tap SETUP to enter your GitHub Raw file URL.');
+  window.addEventListener('resize', drawSparkline);
+});
+</script>
+</body>
+</html>
